@@ -12,10 +12,13 @@ const out = (m) => document.getElementById("out").textContent += m + "\n";
 document.getElementById("host").textContent = "Origine : " + location.origin;
 // authDomain = origine de cette page (même domaine que le handler servi par GitHub Pages)
 const app = initializeApp({
-  apiKey: "__API_KEY__",            // clé Web publique : copier depuis index.html de production
+  apiKey: "AIzaSyB1xKlA3C5nL1Fs_1bOs12qA1_Wz3_lWXw",            // clé Web publique : copier depuis index.html de production
   authDomain: location.host,
   projectId: "salledegarde-89dae",
-  appId: "__APP_ID__"               // idem
+  appId: "1:565366383143:web:fb205e7996e202c72b2402",
+  messagingSenderId: "565366383143",
+  storageBucket: "salledegarde-89dae.firebasestorage.app",
+  measurementId: "G-D3C3XQ66E4"               // idem
 });
 const auth = getAuth(app);
 // Vérification MIME du handler
