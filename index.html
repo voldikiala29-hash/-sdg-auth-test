@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Test auth Salle de Garde</title></head>
+<body>
+<h1>Test signInWithPopup via GitHub Pages</h1>
+<p id="host"></p>
+<button id="go">Se connecter avec Google (popup)</button>
+<pre id="out"></pre>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+const out = (m) => document.getElementById("out").textContent += m + "\n";
+document.getElementById("host").textContent = "Origine : " + location.origin;
+// authDomain = origine de cette page (même domaine que le handler servi par GitHub Pages)
+const app = initializeApp({
+  apiKey: "__API_KEY__",            // clé Web publique : copier depuis index.html de production
+  authDomain: location.host,
+  projectId: "salledegarde-89dae",
+  appId: "__APP_ID__"               // idem
+});
+const auth = getAuth(app);
+// Vérification MIME du handler
+fetch("./__/auth/handler", {method:"HEAD"}).then(r => out("MIME handler : " + r.headers.get("content-type") + " (HTTP " + r.status + ")")).catch(e => out("MIME handler : erreur " + e));
+document.getElementById("go").onclick = async () => {
+  try {
+    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    out("CONNEXION OK : " + cred.user.email);
+  } catch (e) { out("ERREUR : " + e.code + " " + e.message); }
+};
+</script>
+</body></html>
