@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/relay.test.js"
+    "test": "node --test test/relay.test.js",
+    "test:integration": "node --test test/integration.test.js"
+  },
+  "devDependencies": {
+    "miniflare": "^4.20260730.0"
   }
 }

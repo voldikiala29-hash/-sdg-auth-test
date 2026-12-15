@@ -1,24 +1,32 @@
 # sdg-firebase-auth : relais Firebase Auth pour salledegarde.online
 
-Worker Cloudflare qui sert les chemins `/__/*` (handler et iframe Firebase Auth) depuis le domaine public et les relaie vers `salledegarde-89dae.firebaseapp.com`. Le navigateur ne voit qu'un seul domaine, ce qui permet à `signInWithPopup()` de fonctionner avec `authDomain: "salledegarde.online"`.
+Worker Cloudflare qui sert les chemins `/__/*` depuis le domaine du Worker et les relaie vers `salledegarde-89dae.firebaseapp.com`. Le navigateur ne voit qu'un seul domaine, ce qui permet à `signInWithPopup()` de fonctionner avec `authDomain: "salledegarde.online"`.
 
-Ce dossier ne modifie aucune route, aucune configuration Firebase ni le site en production. Il est seulement prêt à être importé.
+Ce dossier ne modifie aucune route, aucune configuration Firebase, ni le site en production.
+
+## Comportement
+
+- `GET /__/firebase/init.json` : renvoie la configuration Firebase avec `"authDomain": "salledegarde.online"`. Les autres valeurs (`apiKey`, `projectId`, `appId`, etc.) sont celles de Firebase.
+- `/__/auth/handler`, `/__/auth/iframe` et les autres chemins `/__/*` : relayés vers Firebase. La méthode, la query string, le corps, les cookies et les en-têtes sont transmis. Les `Set-Cookie` multiples sont conservés.
+- Les redirections vers `salledegarde-89dae.firebaseapp.com` sont réécrites vers le domaine courant.
+- Les chemins hors `/__/` renvoient 404 sans appeler Firebase.
 
 ## Contenu
 
-- `src/index.js` : le relais.
-- `wrangler.jsonc` : nom du Worker (`sdg-firebase-auth`), point d'entrée, `workers_dev` activé pour tester sans toucher au domaine.
-- `test/relay.test.js` : 11 tests (relais, redirections, corps de requête, en-tête host, 404 hors `/__/`).
-- `package.json` : aucune dépendance, un seul script de test.
+- `src/index.js` : le relais (un seul export : le gestionnaire `default`).
+- `wrangler.jsonc` : nom `sdg-firebase-auth`, point d'entrée `src/index.js`, `workers_dev` activé pour tester sans toucher au domaine.
+- `test/relay.test.js` : 19 tests unitaires (Node.js intégré).
+- `test/integration.test.js` : 4 tests qui exécutent le Worker dans le runtime `workerd` réel (Miniflare), contre un faux serveur Firebase local.
+- `package.json`, `package-lock.json`, `.gitignore`.
 
-## Tester en local (facultatif)
+## Tester
 
 ```
 cd worker
-npm test
+npm install
+npm test                  # tests unitaires
+npm run test:integration  # runtime workerd réel, sans réseau externe
 ```
-
-Les tests utilisent uniquement Node.js intégré.
 
 ## Importer depuis GitHub dans Cloudflare
 
@@ -27,24 +35,28 @@ Les tests utilisent uniquement Node.js intégré.
 3. Si GitHub est demandé, autorise Cloudflare sur le compte `voldikiala29-hash`, puis sélectionne le dépôt `-sdg-auth-test`.
 4. Renseigne :
    - **Project name** : `sdg-firebase-auth`
-   - **Root directory** : `worker` (important : le Worker est dans ce sous-dossier)
+   - **Root directory** : `worker` (**obligatoire**)
    - **Build command** : vide
    - **Deploy command** : `npx wrangler deploy` (valeur par défaut)
 5. Clique sur **Deploy**.
 
+### Pourquoi « Root directory » doit être `worker`
+
+Si le Worker est déployé depuis la racine du dépôt, Cloudflare sert aussi les fichiers statiques du dépôt (`__/firebase/init.json`, `__/auth/handler/index.html`, etc., issus d'un ancien kit GitHub Pages). Ces fichiers répondent avant le relais : `init.json` renvoie alors `voldikiala29-hash.github.io` au lieu de `salledegarde.online`. Avec `Root directory = worker`, seul le relais est déployé.
+
+Si un Worker `sdg-auth-test` a déjà été créé depuis la racine, change son **Root directory** (Settings → Build) en `worker`, puis redéploie.
+
 ## Vérifier après déploiement
 
-Ouvre dans le navigateur :
-
 ```
-https://sdg-firebase-auth.<ton-sous-domaine>.workers.dev/__/firebase/init.json
+https://<nom-du-worker>.<ton-sous-domaine>.workers.dev/__/firebase/init.json
 ```
 
-Tu dois voir du JSON contenant `projectId`. Une erreur ou une 404 signifie que le relais ne fonctionne pas encore : ne passe pas aux étapes suivantes.
+La réponse doit contenir `"authDomain": "salledegarde.online"`. Si elle contient encore `github.io`, le Worker déployé n'est pas celui de ce dossier : vérifie le Root directory.
 
 ## Ce qui n'est pas encore fait (volontairement)
 
-- Pas de route `salledegarde.online/__/*` : à ajouter seulement après validation du test ci-dessus.
+- Pas de route `salledegarde.online/__/*` : à ajouter seulement après validation.
 - `authDomain` de `index.html` (dépôt `droit-ohada`) : inchangé.
 - Firebase Authentication (domaines autorisés) et Google OAuth (URI `https://salledegarde.online/__/auth/handler`) : inchangés.
 
