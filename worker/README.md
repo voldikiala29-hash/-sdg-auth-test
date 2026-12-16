@@ -1,4 +1,4 @@
-# sdg-firebase-auth : relais Firebase Auth pour salledegarde.online
+# sdg-auth-test : relais Firebase Auth pour salledegarde.online
 
 Worker Cloudflare qui sert les chemins `/__/*` depuis le domaine du Worker et les relaie vers `salledegarde-89dae.firebaseapp.com`. Le navigateur ne voit qu'un seul domaine, ce qui permet à `signInWithPopup()` de fonctionner avec `authDomain: "salledegarde.online"`.
 
@@ -6,7 +6,7 @@ Ce dossier ne modifie aucune route, aucune configuration Firebase, ni le site en
 
 ## Comportement
 
-- `GET /__/firebase/init.json` : renvoie la configuration Firebase avec `"authDomain": "salledegarde.online"`. Les autres valeurs (`apiKey`, `projectId`, `appId`, etc.) sont celles de Firebase.
+- `GET /__/firebase/init.json` : servi directement par le Worker, avec les valeurs publiques de `index.html` et `"authDomain": "salledegarde.online"`. Aucun appel à Firebase : la route `init.json` est réservée au Hosting Firebase et n'est pas garantie sur `firebaseapp.com`.
 - `/__/auth/handler`, `/__/auth/iframe` et les autres chemins `/__/*` : relayés vers Firebase. La méthode, la query string, le corps, les cookies et les en-têtes sont transmis. Les `Set-Cookie` multiples sont conservés.
 - Les redirections vers `salledegarde-89dae.firebaseapp.com` sont réécrites vers le domaine courant.
 - Les chemins hors `/__/` renvoient 404 sans appeler Firebase.
@@ -14,8 +14,8 @@ Ce dossier ne modifie aucune route, aucune configuration Firebase, ni le site en
 ## Contenu
 
 - `src/index.js` : le relais (un seul export : le gestionnaire `default`).
-- `wrangler.jsonc` : nom `sdg-firebase-auth`, point d'entrée `src/index.js`, `workers_dev` activé pour tester sans toucher au domaine.
-- `test/relay.test.js` : 19 tests unitaires (Node.js intégré).
+- `wrangler.jsonc` : nom `sdg-auth-test`, point d'entrée `src/index.js`, `workers_dev` activé pour tester sans toucher au domaine.
+- `test/relay.test.js` : 16 tests unitaires (Node.js intégré).
 - `test/integration.test.js` : 4 tests qui exécutent le Worker dans le runtime `workerd` réel (Miniflare), contre un faux serveur Firebase local.
 - `package.json`, `package-lock.json`, `.gitignore`.
 
@@ -34,7 +34,7 @@ npm run test:integration  # runtime workerd réel, sans réseau externe
 2. Workers & Pages → **Create** → **Import a repository**.
 3. Si GitHub est demandé, autorise Cloudflare sur le compte `voldikiala29-hash`, puis sélectionne le dépôt `-sdg-auth-test`.
 4. Renseigne :
-   - **Project name** : `sdg-firebase-auth`
+   - **Project name** : `sdg-auth-test`
    - **Root directory** : `worker` (**obligatoire**)
    - **Build command** : vide
    - **Deploy command** : `npx wrangler deploy` (valeur par défaut)

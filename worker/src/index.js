@@ -1,10 +1,21 @@
-// Relais Firebase Auth : sert /__/* depuis le domaine du Worker et le relaie
-// vers le projet Firebase. Aucune donnée n'est stockée, aucun secret n'est utilisé.
+// Relais Firebase Auth : sert /__/* depuis le domaine du Worker et relaie vers le projet Firebase.
+// /__/firebase/init.json est servi directement par le Worker : la route est réservée au Hosting Firebase
+// et n'est pas garantie sur firebaseapp.com quand le projet n'a pas de site Hosting par défaut.
+// Aucune donnée n'est stockée, aucun secret n'est utilisé (configuration Web publique).
 const FIREBASE_HOST = "salledegarde-89dae.firebaseapp.com";
-// Domaine public utilisé par le site : c'est la valeur renvoyée comme authDomain dans init.json.
-const AUTH_DOMAIN = "salledegarde.online";
 const RELAY_PREFIX = "/__/";
 const INIT_CONFIG_PATH = "/__/firebase/init.json";
+
+// Identique à firebaseConfig de index.html (droit-ohada), sauf authDomain : domaine public du site.
+const FIREBASE_WEB_CONFIG = {
+  apiKey: "AIzaSyB1xKlA3C5nL1Fs_1bOs12qA1_Wz3_lWXw",
+  authDomain: "salledegarde.online",
+  projectId: "salledegarde-89dae",
+  storageBucket: "salledegarde-89dae.firebasestorage.app",
+  messagingSenderId: "565366383143",
+  appId: "1:565366383143:web:fb205e7996e202c72b2402",
+  measurementId: "G-D3C3XQ66E4",
+};
 
 // FIREBASE_ORIGIN n'est défini que pour les tests locaux ; en production, la valeur par défaut est utilisée.
 function firebaseOrigin(env) {
@@ -17,6 +28,16 @@ export default {
 
     if (!url.pathname.startsWith(RELAY_PREFIX)) {
       return new Response("Not found", { status: 404 });
+    }
+
+    if (url.pathname === INIT_CONFIG_PATH) {
+      return new Response(JSON.stringify(FIREBASE_WEB_CONFIG, null, 2), {
+        status: 200,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-cache",
+        },
+      });
     }
 
     const upstreamOrigin = firebaseOrigin(env);
@@ -35,10 +56,6 @@ export default {
       redirect: "manual",
     });
 
-    if (url.pathname === INIT_CONFIG_PATH) {
-      return initConfigResponse(upstream);
-    }
-
     // Les redirections vers Firebase restent sur le domaine courant (production ou workers.dev).
     const responseHeaders = new Headers(upstream.headers);
     const location = responseHeaders.get("location");
@@ -53,34 +70,3 @@ export default {
     });
   },
 };
-
-// Remplace uniquement authDomain ; les autres valeurs de la configuration Firebase restent exactes.
-// Si la réponse amont n'est pas un JSON valide, le relais échoue explicitement au lieu de renvoyer une configuration fausse.
-async function initConfigResponse(upstream) {
-  if (!upstream.ok) {
-    return new Response(upstream.body, {
-      status: upstream.status,
-      statusText: upstream.statusText,
-      headers: upstream.headers,
-    });
-  }
-
-  let config;
-  try {
-    config = JSON.parse(await upstream.text());
-  } catch {
-    return new Response("Configuration Firebase init.json invalide", { status: 502 });
-  }
-
-  config.authDomain = AUTH_DOMAIN;
-
-  const headers = new Headers(upstream.headers);
-  headers.delete("content-length");
-  headers.delete("content-encoding");
-  headers.set("content-type", "application/json; charset=utf-8");
-
-  return new Response(JSON.stringify(config, null, 2), {
-    status: upstream.status,
-    headers,
-  });
-}

@@ -2,10 +2,6 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
-// Constantes attendues (identiques à src/index.js ; elles ne sont pas exportées car un Worker ne doit exporter que son handler).
-const FIREBASE_HOST = "salledegarde-89dae.firebaseapp.com";
-const AUTH_DOMAIN = "salledegarde.online";
-
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 
@@ -18,21 +14,18 @@ function mockUpstream(respond) {
   return calls;
 }
 
+const FIREBASE_HOST = "salledegarde-89dae.firebaseapp.com";
 const PUBLIC = "https://salledegarde.online";
-// Réponse init.json telle que Firebase la renvoie (authDomain = domaine Firebase).
-const FIREBASE_INIT = {
+// Configuration attendue : valeurs publiques de index.html, authDomain = domaine public.
+const EXPECTED_CONFIG = {
   apiKey: "AIzaSyB1xKlA3C5nL1Fs_1bOs12qA1_Wz3_lWXw",
-  authDomain: `${FIREBASE_HOST}`,
+  authDomain: "salledegarde.online",
   projectId: "salledegarde-89dae",
   storageBucket: "salledegarde-89dae.firebasestorage.app",
   messagingSenderId: "565366383143",
   appId: "1:565366383143:web:fb205e7996e202c72b2402",
   measurementId: "G-D3C3XQ66E4",
 };
-const initResponder = () => new Response(JSON.stringify(FIREBASE_INIT), {
-  status: 200,
-  headers: { "content-type": "application/json; charset=utf-8", "content-length": "999" },
-});
 
 // ---------- Relais général ----------
 
@@ -128,43 +121,21 @@ test("renvoie 404 pour un chemin qui ressemble à /__/ sans l'être", async () =
   assert.equal(calls.length, 0);
 });
 
-// ---------- init.json : authDomain doit être salledegarde.online ----------
+// ---------- init.json : servi par le Worker, sans appel à Firebase ----------
 
-test("init.json renvoie authDomain = salledegarde.online", async () => {
-  mockUpstream(initResponder);
+test("init.json renvoie la configuration avec authDomain = salledegarde.online", async () => {
+  const calls = mockUpstream(() => new Response("should not be called", { status: 500 }));
   const res = await worker.fetch(new Request(`${PUBLIC}/__/firebase/init.json`));
   assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.authDomain, "salledegarde.online");
+  assert.equal(calls.length, 0);
+  assert.deepEqual(await res.json(), EXPECTED_CONFIG);
 });
 
-test("init.json conserve exactement les autres valeurs Firebase", async () => {
-  mockUpstream(initResponder);
-  const res = await worker.fetch(new Request(`${PUBLIC}/__/firebase/init.json`));
-  const body = await res.json();
-  const { authDomain: _a, ...rest } = body;
-  const { authDomain: _b, ...expectedRest } = FIREBASE_INIT;
-  assert.deepEqual(rest, expectedRest);
-});
-
-test("init.json est servi en JSON sans content-length périmé", async () => {
-  mockUpstream(initResponder);
+test("init.json est servi en JSON sans cache", async () => {
+  mockUpstream(() => new Response("ignored"));
   const res = await worker.fetch(new Request(`${PUBLIC}/__/firebase/init.json`));
   assert.equal(res.headers.get("content-type"), "application/json; charset=utf-8");
-  assert.equal(res.headers.get("content-length"), null);
-});
-
-test("init.json transmet une erreur amont sans la réécrire", async () => {
-  mockUpstream(() => new Response("introuvable", { status: 404 }));
-  const res = await worker.fetch(new Request(`${PUBLIC}/__/firebase/init.json`));
-  assert.equal(res.status, 404);
-  assert.equal(await res.text(), "introuvable");
-});
-
-test("init.json renvoie 502 si la réponse amont n'est pas du JSON", async () => {
-  mockUpstream(() => new Response("<html>pas du json</html>", { status: 200 }));
-  const res = await worker.fetch(new Request(`${PUBLIC}/__/firebase/init.json`));
-  assert.equal(res.status, 502);
+  assert.equal(res.headers.get("cache-control"), "no-cache");
 });
 
 test("FIREBASE_ORIGIN (tests locaux) remplace l'origine amont et la réécriture des redirections", async () => {

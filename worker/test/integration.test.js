@@ -52,13 +52,20 @@ after(async () => {
   if (fake) fake.close();
 });
 
-test("runtime : init.json renvoie authDomain = salledegarde.online", async () => {
+test("runtime : init.json est servi par le Worker avec authDomain = salledegarde.online", async () => {
+  const before = received.length;
   const res = await mf.dispatchFetch(`${PUBLIC}/__/firebase/init.json`);
   assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.authDomain, "salledegarde.online");
-  assert.equal(body.projectId, "salledegarde-89dae");
-  assert.equal(body.apiKey, "K");
+  assert.deepEqual(await res.json(), {
+    apiKey: "AIzaSyB1xKlA3C5nL1Fs_1bOs12qA1_Wz3_lWXw",
+    authDomain: "salledegarde.online",
+    projectId: "salledegarde-89dae",
+    storageBucket: "salledegarde-89dae.firebasestorage.app",
+    messagingSenderId: "565366383143",
+    appId: "1:565366383143:web:fb205e7996e202c72b2402",
+    measurementId: "G-D3C3XQ66E4",
+  });
+  assert.equal(received.length, before, "aucune requête init.json ne doit partir vers Firebase");
 });
 
 test("runtime : /__/auth/handler est relayé avec la query string et la redirection réécrite", async () => {
